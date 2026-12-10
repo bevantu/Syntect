@@ -1,0 +1,29 @@
+{
+  "repository": "makecindy/cindy",
+  "commit": "adaba5f5fa4e2ac16700129ffc657457d3c9ff31",
+  "license": "Apache-2.0",
+  "status": "UNMODIFIED_NOT_IN_RUNTIME",
+  "notes": "ptyManager requires an upstream logger, Electron and node-pty; replace logger and owner IPC boundary before integration.",
+  "files": [
+    {
+      "sourcePath": "packages/maker-core/src/agents/acp/line-transport.ts",
+      "destinationPath": "vendor/cindy/packages/maker-core/src/agents/acp/line-transport.ts",
+      "blobSha": "9a9818f2395a79a71d345ea6510f4ab62e49c183"
+    },
+    {
+      "sourcePath": "apps/desktop/src/main/terminal/ptyFactory.ts",
+      "destinationPath": "vendor/cindy/apps/desktop/src/main/terminal/ptyFactory.ts",
+      "blobSha": "b4fbcff6ccc013ba8de9b591da4a28e3474f7eac"
+    },
+    {
+      "sourcePath": "apps/desktop/src/main/terminal/shellResolver.ts",
+      "destinationPath": "vendor/cindy/apps/desktop/src/main/terminal/shellResolver.ts",
+      "blobSha": "5f8f5239bd9c5360171f5987a47696c6002aa98a"
+    },
+    {
+      "sourcePath": "apps/desktop/src/main/terminal/ptyManager.ts",
+      "destinationPath": "vendor/cindy/apps/desktop/src/main/terminal/ptyManager.ts",
+      "blobSha": "8498baa4bdeae0928c3fdd96b42f6ef23e26e7b1"
+    }
+  ]
+}
