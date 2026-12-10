@@ -1,0 +1,58 @@
+{
+  "repository": "makecindy/cindy",
+  "commit": "adaba5f5fa4e2ac16700129ffc657457d3c9ff31",
+  "license": "Apache-2.0",
+  "status": "UNMODIFIED_NOT_IN_RUNTIME",
+  "files": [
+    {
+      "sourcePath": "packages/maker-core/src/agents/codex/app-server/client.ts",
+      "destinationPath": "vendor/cindy/packages/maker-core/src/agents/codex/app-server/client.ts",
+      "blobSha": "57296d9c2c85af61f57aeab84e43e42e7ac9b693"
+    },
+    {
+      "sourcePath": "packages/maker-core/src/agents/codex/app-server/stdioTransport.ts",
+      "destinationPath": "vendor/cindy/packages/maker-core/src/agents/codex/app-server/stdioTransport.ts",
+      "blobSha": "be617d3b31f478a0983fbc46c6160d2a61e365fe"
+    },
+    {
+      "sourcePath": "packages/maker-core/src/agents/codex/app-server/transport.ts",
+      "destinationPath": "vendor/cindy/packages/maker-core/src/agents/codex/app-server/transport.ts",
+      "blobSha": "92984f67106ecbd1c143c322f2fc82cb9e8f09e0"
+    },
+    {
+      "sourcePath": "packages/maker-core/src/agents/codex/app-server/protocol.ts",
+      "destinationPath": "vendor/cindy/packages/maker-core/src/agents/codex/app-server/protocol.ts",
+      "blobSha": "f99ecf8da6e6af8a7dd45d5eb5533eec0373b8b2"
+    },
+    {
+      "sourcePath": "packages/maker-core/src/agents/codex/app-server/list-models.ts",
+      "destinationPath": "vendor/cindy/packages/maker-core/src/agents/codex/app-server/list-models.ts",
+      "blobSha": "3d5568044aa4118530a6943960c1fce3706d05cd"
+    },
+    {
+      "sourcePath": "packages/maker-core/src/agents/codex/app-server/response-timing.ts",
+      "destinationPath": "vendor/cindy/packages/maker-core/src/agents/codex/app-server/response-timing.ts",
+      "blobSha": "2b677ed6853b4e2d499dcfb6b4a422afdc75bb40"
+    },
+    {
+      "sourcePath": "packages/maker-core/src/agents/codex/app-server/rust-tracing.ts",
+      "destinationPath": "vendor/cindy/packages/maker-core/src/agents/codex/app-server/rust-tracing.ts",
+      "blobSha": "7394dd4af6713cc9a10172c615e8ade45bf2a1d3"
+    },
+    {
+      "sourcePath": "packages/maker-core/src/interfaces/logger.ts",
+      "destinationPath": "vendor/cindy/packages/maker-core/src/interfaces/logger.ts",
+      "blobSha": "579eb8158e7b8ee3a02f13fda90baf1ea555207b"
+    },
+    {
+      "sourcePath": "packages/maker-core/src/types/account-rate-limits.ts",
+      "destinationPath": "vendor/cindy/packages/maker-core/src/types/account-rate-limits.ts",
+      "blobSha": "7e119f985ec5e1dd721bd985289a8a4f3f824a77"
+    },
+    {
+      "sourcePath": "packages/maker-core/src/agents/shared/context-footprint.ts",
+      "destinationPath": "vendor/cindy/packages/maker-core/src/agents/shared/context-footprint.ts",
+      "blobSha": "b4cb8a0052fa238a1959ac13794aee421a82cde8"
+    }
+  ]
+}
