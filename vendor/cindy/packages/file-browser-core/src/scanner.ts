@@ -1,0 +1,613 @@
+import { randomBytes } from 'node:crypto';
+import { promises as fs, type Stats, type Dirent } from 'node:fs';
+import path from 'node:path';
+
+import { scopedLogger } from './logging.js';
+import { loadIgnoreMatcher, type Matcher } from './ignore.js';
+
+const log = scopedLogger('file-browser/scanner');
+
+const entryNameCollator = new Intl.Collator(undefined, { numeric: true });
+
+const DIRECTORY_SCAN_BATCH_SIZE = 64;
+
+function isSameOrInside(parent: string, child: string): boolean {
+  const relative = path.relative(parent, child);
+  return relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative);
+}
+
+function isGitMetadata(root: string, target: string): boolean {
+  return path.relative(root, target).split(path.sep).some(segment => segment.toLowerCase() === '.git');
+}
+
+const MAX_FILE_BYTES = 2 * 1024 * 1024;
+
+const PDF_SIGNATURE = Buffer.from('%PDF-', 'latin1');
+const PDF_SIGNATURE_WINDOW = 1024;
+
+function isBinaryProbe(probe: Buffer, relPath: string): boolean {
+  if (probe.includes(0)) return true;
+  if (!hasPdfExtension(relPath)) return false;
+  return probe.subarray(0, PDF_SIGNATURE_WINDOW).includes(PDF_SIGNATURE);
+}
+
+function hasPdfExtension(relPath: string): boolean {
+  const name = relPath.slice(relPath.lastIndexOf('/') + 1);
+  const dot = name.lastIndexOf('.');
+  return dot > 0 && name.slice(dot).toLowerCase() === '.pdf';
+}
+
+export const XDT_TMP_SUFFIX = '.xdt-tmp';
+
+export interface DirEntry {
+  name: string;
+  relPath: string;
+  type: 'file' | 'directory';
+  size: number;
+  mtimeMs: number;
+  symlinkTarget?: string;
+}
+
+export interface FileReadResult {
+  resolvedPath?: string;
+  relPath: string;
+  content: string;
+  size: number;
+  mtimeMs: number;
+  truncated: boolean;
+}
+
+export interface FileStat {
+  relPath: string;
+  type: 'file' | 'directory';
+  size: number;
+  mtimeMs: number;
+}
+
+function assertInsideWorkdir(workdir: string, relPath: string): string {
+  if (
+    path.posix.isAbsolute(relPath) ||
+    path.win32.isAbsolute(relPath) ||
+    /^[a-zA-Z]:/.test(relPath)
+  ) {
+    throw new Error(`absolute path not allowed: ${relPath}`);
+  }
+  const cleaned = relPath.replace(/\\/g, '/').replace(/^\.\/+/, '');
+  if (cleaned === '' || cleaned === '.') return '';
+  const abs = path.resolve(workdir, cleaned);
+  const wdAbs = path.resolve(workdir);
+  if (abs !== wdAbs && !abs.startsWith(wdAbs + path.sep)) {
+    throw new Error(`path escapes workdir: ${relPath}`);
+  }
+  return cleaned;
+}
+
+async function assertRealPathInsideWorkdir(
+  workdir: string,
+  absPath: string,
+): Promise<string> {
+  const [wdReal, targetReal] = await Promise.all([
+    fs.realpath(workdir),
+    fs.realpath(absPath),
+  ]);
+  if (targetReal !== wdReal && !targetReal.startsWith(wdReal + path.sep)) {
+    throw new Error(`path escapes workdir via symlink: ${path.relative(workdir, absPath)}`);
+  }
+  return targetReal;
+}
+
+async function assertRealParentInsideWorkdir(
+  workdir: string,
+  absPath: string,
+): Promise<void> {
+  const [wdReal, parentReal] = await Promise.all([
+    fs.realpath(workdir),
+    fs.realpath(path.dirname(absPath)),
+  ]);
+  if (parentReal !== wdReal && !parentReal.startsWith(wdReal + path.sep)) {
+    throw new Error(`path escapes workdir via symlink: ${path.relative(workdir, absPath)}`);
+  }
+}
+
+async function resolveDirectoryLink(realRoot: string, abs: string): Promise<{ abs: string; stat: Stats } | null> {
+  try {
+    const realAbs = await fs.realpath(abs);
+    if (!isSameOrInside(realRoot, realAbs) || isGitMetadata(realRoot, realAbs)) return null;
+    const stat = await fs.stat(realAbs);
+    return stat.isDirectory() ? { abs: realAbs, stat } : null;
+  } catch {
+    return null;
+  }
+}
+
+export interface ListDirOptions {
+  maxEntries?: number;
+  docMode?: boolean;
+}
+
+const DOC_MODE_EXTS = new Set([
+  'md',
+  'txt',
+  'json',
+  'yaml',
+  'yml',
+  'toml',
+  'ini',
+  'xml',
+  'csv',
+]);
+
+function isDocModeFile(name: string): boolean {
+  const dot = name.lastIndexOf('.');
+  if (dot < 0 || dot === name.length - 1) return false;
+  return DOC_MODE_EXTS.has(name.slice(dot + 1).toLowerCase());
+}
+
+type Found = { v: boolean };
+
+const docDirentsInFlight = new Map<string, Promise<Dirent[]>>();
+
+function readDocDirents(abs: string): Promise<Dirent[]> {
+  const key = path.resolve(abs);
+  const current = docDirentsInFlight.get(key);
+  if (current) return current;
+
+  const read = fs.readdir(abs, { withFileTypes: true });
+  docDirentsInFlight.set(key, read);
+  void read.then(
+    () => {
+      if (docDirentsInFlight.get(key) === read) docDirentsInFlight.delete(key);
+    },
+    () => {
+      if (docDirentsInFlight.get(key) === read) docDirentsInFlight.delete(key);
+    },
+  );
+  return read;
+}
+
+async function hasDocDescendantInner(
+  realRoot: string,
+  abs: string,
+  relPath: string,
+  matcher: Matcher,
+  found: Found,
+  ancestors: ReadonlySet<string>,
+): Promise<boolean> {
+  if (found.v) return true;
+  let dirents: Dirent[];
+  let realAbs: string;
+  try {
+    realAbs = await fs.realpath(abs);
+    if (!isSameOrInside(realRoot, realAbs) || isGitMetadata(realRoot, realAbs)) return false;
+    if ([...ancestors].some(ancestor => isSameOrInside(realAbs, ancestor))) return false;
+    dirents = await readDocDirents(realAbs);
+  } catch {
+    return false;
+  }
+  if (found.v) return true;
+  const nextAncestors = new Set(ancestors).add(realAbs);
+  const subdirs: { abs: string; childRel: string }[] = [];
+  for (const d of dirents) {
+    const childRel = relPath === '' ? d.name : `${relPath}/${d.name}`;
+    let isDir = d.isDirectory();
+    let childAbs = path.join(realAbs, d.name);
+    if (d.isSymbolicLink()) {
+      if (matcher.ignores(childRel, true)) continue;
+      const target = await resolveDirectoryLink(realRoot, childAbs);
+      if (!target) continue;
+      childAbs = target.abs;
+      isDir = true;
+    }
+    if (matcher.ignores(childRel, isDir)) continue;
+    if (isDir) {
+      subdirs.push({ abs: childAbs, childRel });
+    } else if (d.isFile() && isDocModeFile(d.name)) {
+      found.v = true;
+      return true;
+    }
+  }
+  if (subdirs.length === 0 || found.v) return found.v;
+  for (const s of subdirs) {
+    if (await hasDocDescendantInner(realRoot, s.abs, s.childRel, matcher, found, nextAncestors)) return true;
+  }
+  return false;
+}
+
+async function hasDocDescendant(
+  realRoot: string,
+  abs: string,
+  relPath: string,
+  matcher: Matcher,
+  ancestors: ReadonlySet<string>,
+): Promise<boolean> {
+  return hasDocDescendantInner(realRoot, abs, relPath, matcher, { v: false }, ancestors);
+}
+
+export async function listDir(
+  workdir: string,
+  relPath: string,
+  matcher: Matcher | null = null,
+  opts: ListDirOptions = {},
+): Promise<DirEntry[]> {
+  if (opts.maxEntries !== undefined && (!Number.isSafeInteger(opts.maxEntries) || opts.maxEntries < 1)) {
+    throw new Error('Invalid directory entry limit');
+  }
+  const sub = assertInsideWorkdir(workdir, relPath);
+  const abs = await assertRealPathInsideWorkdir(workdir, sub === '' ? workdir : path.join(workdir, sub));
+  const realRoot = await fs.realpath(workdir);
+  if (matcher && (isGitMetadata(realRoot, abs) || sub.split('/').some(segment => segment.toLowerCase() === '.git'))) {
+    throw new Error('Directory presentation cannot enter .git metadata');
+  }
+  let ancestors: Promise<string[]> | undefined;
+  const loadAncestors = () => ancestors ??= (async () => {
+    const folders = [realRoot];
+    let current = workdir;
+    for (const segment of sub.split('/').filter(Boolean)) {
+      current = path.join(current, segment);
+      folders.push(await fs.realpath(current));
+    }
+    return folders;
+  })();
+  const dirents = opts.docMode
+    ? await readDocDirents(abs)
+    : await fs.readdir(abs, { withFileTypes: true });
+  if (opts.maxEntries !== undefined && dirents.length > opts.maxEntries) {
+    throw new Error('DIRECTORY_TOO_LARGE');
+  }
+  const docAncestors = opts.docMode ? new Set(await loadAncestors()) : undefined;
+
+  const candidates: (DirEntry | null)[] = [];
+  for (let offset = 0; offset < dirents.length; offset += DIRECTORY_SCAN_BATCH_SIZE) {
+    candidates.push(...await Promise.all(
+      dirents.slice(offset, offset + DIRECTORY_SCAN_BATCH_SIZE).map(async (d): Promise<DirEntry | null> => {
+        const childRel = sub === '' ? d.name : `${sub}/${d.name}`;
+        let isDir = d.isDirectory() || d.isSymbolicLink();
+        if (matcher?.ignores(childRel, isDir)) return null;
+        if (matcher && !isDir && d.name.endsWith(XDT_TMP_SUFFIX)) return null;
+        let childAbs = path.join(abs, d.name);
+        let symlinkTarget: string | undefined;
+        let st: Stats;
+        try {
+          st = await fs.lstat(childAbs);
+        } catch (error) {
+          if (!matcher) throw error;
+          return null;
+        }
+        if (st.isSymbolicLink()) {
+          if (!matcher) return null;
+          const target = await resolveDirectoryLink(realRoot, childAbs);
+          if (!target) return null;
+          if ((await loadAncestors()).some(ancestor => isSameOrInside(target.abs, ancestor))) return null;
+          childAbs = target.abs;
+          st = target.stat;
+          symlinkTarget = path.relative(realRoot, target.abs).split(path.sep).join('/');
+        }
+        if (!st.isDirectory() && !st.isFile()) return null;
+        isDir = st.isDirectory();
+        if (matcher?.ignores(childRel, isDir)) return null;
+        if (opts.docMode) {
+          if (isDir) {
+            if (!(await hasDocDescendant(realRoot, childAbs, childRel, matcher ?? { ignores: () => false }, docAncestors!))) {
+              return null;
+            }
+          } else if (!isDocModeFile(d.name)) {
+            return null;
+          }
+        }
+        return {
+          name: d.name,
+          relPath: childRel,
+          type: isDir ? 'directory' : 'file',
+          size: isDir ? 0 : st.size,
+          mtimeMs: st.mtimeMs,
+          ...(symlinkTarget === undefined ? {} : { symlinkTarget }),
+        };
+      }),
+    ));
+  }
+  const out: DirEntry[] = candidates.filter((e): e is DirEntry => e !== null);
+
+  out.sort((a, b) => {
+    if (a.type !== b.type) return a.type === 'directory' ? -1 : 1;
+    const aName = a.name.toLocaleLowerCase();
+    const bName = b.name.toLocaleLowerCase();
+    return entryNameCollator.compare(aName, bName) || aName.localeCompare(bName);
+  });
+
+  return out;
+}
+
+export async function readFile(
+  workdir: string,
+  relPath: string,
+): Promise<FileReadResult> {
+  const sub = assertInsideWorkdir(workdir, relPath);
+  if (sub === '') throw new Error('cannot read workdir root as file');
+  const abs = path.join(workdir, sub);
+  const realAbs = await assertRealPathInsideWorkdir(workdir, abs);
+  const st = await fs.stat(realAbs);
+  if (st.isDirectory()) throw new Error(`is a directory: ${relPath}`);
+
+  const truncated = st.size > MAX_FILE_BYTES;
+  const handle = await fs.open(realAbs, 'r');
+  try {
+    const readLen = Math.min(st.size, MAX_FILE_BYTES);
+    const buf = Buffer.alloc(readLen);
+    let filled = 0;
+    while (filled < readLen) {
+      const { bytesRead } = await handle.read(buf, filled, readLen - filled, filled);
+      if (bytesRead === 0) break;
+      filled += bytesRead;
+    }
+    const content = buf.subarray(0, filled);
+    const probe = content.subarray(0, Math.min(content.length, 4096));
+    if (isBinaryProbe(probe, sub)) {
+      const err = new Error(`binary file: ${relPath}`);
+      (err as Error & { code?: string }).code = 'BINARY_FILE';
+      throw err;
+    }
+    return {
+      relPath: sub,
+      resolvedPath: path.relative(await fs.realpath(workdir), realAbs).split(path.sep).join('/'),
+      content: content.toString('utf8'),
+      size: st.size,
+      mtimeMs: st.mtimeMs,
+      truncated,
+    };
+  } finally {
+    await handle.close();
+  }
+}
+
+export interface FileChunkResult {
+  data: Buffer;
+  eof: boolean;
+  size: number;
+  mtimeMs: number;
+}
+
+export const FILE_CHUNK_MAX_LENGTH = 1024 * 1024;
+
+export async function readFileChunk(
+  workdir: string,
+  relPath: string,
+  offset: number,
+  length: number,
+): Promise<FileChunkResult> {
+  const sub = assertInsideWorkdir(workdir, relPath);
+  if (sub === '') throw new Error('cannot read workdir root as file');
+  if (!Number.isSafeInteger(offset) || offset < 0) throw new Error(`bad offset: ${offset}`);
+  const len = Math.max(0, Math.min(length, FILE_CHUNK_MAX_LENGTH));
+  const abs = path.join(workdir, sub);
+  const realAbs = await assertRealPathInsideWorkdir(workdir, abs);
+  const st = await fs.stat(realAbs);
+  if (st.isDirectory()) throw new Error(`is a directory: ${relPath}`);
+
+  const readLen = Math.max(0, Math.min(len, st.size - offset));
+  const handle = await fs.open(realAbs, 'r');
+  try {
+    const buf = Buffer.alloc(readLen);
+    let filled = 0;
+    while (filled < readLen) {
+      const { bytesRead } = await handle.read(buf, filled, readLen - filled, offset + filled);
+      if (bytesRead === 0) break;
+      filled += bytesRead;
+    }
+    return {
+      data: filled === readLen ? buf : buf.subarray(0, filled),
+      eof: offset + filled >= st.size,
+      size: st.size,
+      mtimeMs: st.mtimeMs,
+    };
+  } finally {
+    await handle.close();
+  }
+}
+
+export async function writeFile(
+  workdir: string,
+  relPath: string,
+  content: string,
+  expectedResolvedPath?: string,
+): Promise<{ size: number; mtimeMs: number; resolvedPath: string }> {
+  const sub = assertInsideWorkdir(workdir, relPath);
+  if (sub === '') throw new Error('cannot write workdir root');
+  const abs = path.join(workdir, sub);
+  const realAbs = await assertRealPathInsideWorkdir(workdir, abs);
+
+  const resolvedPath = path.relative(await fs.realpath(workdir), realAbs).split(path.sep).join('/');
+  const assertTarget = async () => {
+    if (expectedResolvedPath !== undefined && (expectedResolvedPath !== resolvedPath
+        || await assertRealPathInsideWorkdir(workdir, abs) !== realAbs)) {
+      throw new Error('FILE_TARGET_CHANGED: file target changed; reopen the file before saving');
+    }
+  };
+  await assertTarget();
+
+  const st = await fs.stat(realAbs);
+  if (st.isDirectory()) throw new Error(`is a directory: ${relPath}`);
+  if (st.size > MAX_FILE_BYTES) {
+    throw new Error(`file too large to edit (>${MAX_FILE_BYTES} bytes): ${relPath}`);
+  }
+
+  const buf = Buffer.from(content, 'utf8');
+  if (buf.length > MAX_FILE_BYTES) {
+    throw new Error(`content too large (>${MAX_FILE_BYTES} bytes)`);
+  }
+
+  const probeHandle = await fs.open(realAbs, 'r');
+  try {
+    const probe = Buffer.alloc(Math.min(st.size, 4096));
+    if (probe.length > 0) await probeHandle.read(probe, 0, probe.length, 0);
+    if (isBinaryProbe(probe, sub)) {
+      throw new Error(`binary file: ${relPath}`);
+    }
+  } finally {
+    await probeHandle.close();
+  }
+
+  await publishFileBytes(realAbs, buf, assertTarget);
+  const after = await fs.stat(realAbs);
+  return { size: after.size, mtimeMs: after.mtimeMs, resolvedPath };
+}
+
+export async function writeFileBytes(workdir: string, relPath: string, bytes: Uint8Array,
+  assertCurrent: () => Promise<void>): Promise<void> {
+  const sub = assertInsideWorkdir(workdir, relPath);
+  if (!sub) throw new Error('cannot write workdir root');
+  const abs = path.join(workdir, sub);
+  let ancestor = path.dirname(abs);
+  for (;;) {
+    try { await assertRealPathInsideWorkdir(workdir, ancestor); break; }
+    catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT' || ancestor === path.dirname(ancestor)) throw error;
+      ancestor = path.dirname(ancestor);
+    }
+  }
+  await assertCurrent();
+  await fs.mkdir(path.dirname(abs), { recursive: true });
+  await assertRealParentInsideWorkdir(workdir, abs);
+  await assertCurrent();
+  await publishFileBytes(abs, bytes, async () => {
+    await assertRealParentInsideWorkdir(workdir, abs);
+    try {
+      const stat = await fs.lstat(abs);
+      if (!stat.isFile() || stat.isSymbolicLink()) throw new Error('target is not a regular file');
+    } catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error; }
+    await assertCurrent();
+  });
+}
+
+async function publishFileBytes(realAbs: string, buf: Uint8Array, beforePublish?: () => Promise<void>): Promise<void> {
+  const tmp = `${realAbs}.${randomBytes(6).toString('hex')}${XDT_TMP_SUFFIX}`;
+  const handle = await fs.open(tmp, 'wx');
+  try {
+    try {
+      await handle.writeFile(buf);
+      await handle.sync();
+    } finally {
+      await handle.close();
+    }
+    await beforePublish?.();
+    await fs.rename(tmp, realAbs);
+  } catch (err) {
+    await fs.rm(tmp, { force: true }).catch(() => {});
+    throw err;
+  }
+}
+
+export async function createFile(
+  workdir: string,
+  relPath: string,
+): Promise<FileStat> {
+  const sub = assertInsideWorkdir(workdir, relPath);
+  if (sub === '') throw new Error('cannot create at workdir root');
+  const abs = path.join(workdir, sub);
+  await assertRealParentInsideWorkdir(workdir, abs);
+  const handle = await fs.open(abs, 'wx');
+  await handle.close();
+  const st = await fs.stat(abs);
+  return { relPath: sub, type: 'file', size: st.size, mtimeMs: st.mtimeMs };
+}
+
+export async function createFolder(
+  workdir: string,
+  relPath: string,
+): Promise<FileStat> {
+  const sub = assertInsideWorkdir(workdir, relPath);
+  if (sub === '') throw new Error('cannot create at workdir root');
+  const abs = path.join(workdir, sub);
+  await assertRealParentInsideWorkdir(workdir, abs);
+  await fs.mkdir(abs, { recursive: false });
+  const st = await fs.stat(abs);
+  return { relPath: sub, type: 'directory', size: 0, mtimeMs: st.mtimeMs };
+}
+
+export async function renameEntry(
+  workdir: string,
+  fromRel: string,
+  toRel: string,
+): Promise<FileStat> {
+  const fromSub = assertInsideWorkdir(workdir, fromRel);
+  const toSub = assertInsideWorkdir(workdir, toRel);
+  if (fromSub === '') throw new Error('cannot rename workdir root');
+  if (toSub === '') throw new Error('cannot rename to workdir root');
+  if (fromSub === toSub) {
+    const realFrom = await assertRealPathInsideWorkdir(workdir, path.join(workdir, fromSub));
+    const st = await fs.lstat(realFrom);
+    return {
+      relPath: fromSub,
+      type: st.isDirectory() ? 'directory' : 'file',
+      size: st.isDirectory() ? 0 : st.size,
+      mtimeMs: st.mtimeMs,
+    };
+  }
+  const absFrom = path.join(workdir, fromSub);
+  const absTo = path.join(workdir, toSub);
+  const realFrom = await assertRealPathInsideWorkdir(workdir, absFrom);
+  const source = path.join(await assertRealPathInsideWorkdir(workdir, path.dirname(absFrom)), path.basename(absFrom));
+  const st = await fs.stat(realFrom);
+  await assertRealParentInsideWorkdir(workdir, absTo);
+  const caseOnly = fromSub.toLowerCase() === toSub.toLowerCase();
+  if (caseOnly) {
+    try {
+      const [fromStat, toStat] = await Promise.all([fs.lstat(source), fs.lstat(absTo)]);
+      if (fromStat.dev !== toStat.dev || fromStat.ino !== toStat.ino) {
+        throw new Error(`目标已存在: ${toSub}`);
+      }
+    } catch (err) {
+      const code = (err as NodeJS.ErrnoException).code;
+      if (code !== 'ENOENT') throw err;
+    }
+  } else {
+    try {
+      await fs.lstat(absTo);
+      throw new Error(`目标已存在: ${toSub}`);
+    } catch (err) {
+      const code = (err as NodeJS.ErrnoException).code;
+      if (code !== 'ENOENT') throw err;
+    }
+  }
+  await fs.rename(source, absTo);
+  return {
+    relPath: toSub,
+    type: st.isDirectory() ? 'directory' : 'file',
+    size: st.isDirectory() ? 0 : st.size,
+    mtimeMs: st.mtimeMs,
+  };
+}
+
+export async function deleteEntry(workdir: string, relPath: string): Promise<void> {
+  const sub = assertInsideWorkdir(workdir, relPath);
+  if (sub === '') throw new Error('cannot delete workdir root');
+  const abs = path.join(workdir, sub);
+  await assertRealPathInsideWorkdir(workdir, abs);
+  const entryAbs = path.join(await assertRealPathInsideWorkdir(workdir, path.dirname(abs)), path.basename(abs));
+  await fs.rm(entryAbs, { recursive: true, force: true });
+}
+
+export async function statEntry(
+  workdir: string,
+  relPath: string,
+): Promise<FileStat> {
+  const sub = assertInsideWorkdir(workdir, relPath);
+  if (sub === '') throw new Error('cannot stat workdir root');
+  const realAbs = await assertRealPathInsideWorkdir(workdir, path.join(workdir, sub));
+  const st = await fs.stat(realAbs);
+  return {
+    relPath: sub,
+    type: st.isDirectory() ? 'directory' : 'file',
+    size: st.isDirectory() ? 0 : st.size,
+    mtimeMs: st.mtimeMs,
+  };
+}
+
+export async function listRoot(
+  workdir: string,
+  opts: { hideMetaFiles?: boolean; docMode?: boolean } = {},
+): Promise<{ entries: DirEntry[]; matcher: Matcher }> {
+  const matcher = await loadIgnoreMatcher(workdir, opts);
+  const entries = await listDir(workdir, '', matcher, { docMode: opts.docMode });
+  log.debug(`listRoot ${workdir} → ${entries.length} entries`);
+  return { entries, matcher };
+}

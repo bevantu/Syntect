@@ -1,0 +1,58 @@
+{
+  "repository": "makecindy/cindy",
+  "commit": "adaba5f5fa4e2ac16700129ffc657457d3c9ff31",
+  "license": "Apache-2.0",
+  "status": "UNMODIFIED_NOT_IN_RUNTIME",
+  "files": [
+    {
+      "sourcePath": "packages/file-browser-core/src/index.ts",
+      "destinationPath": "vendor/cindy/packages/file-browser-core/src/index.ts",
+      "blobSha": "46ca6ad9af082e0f133f4ea1425ac930459cc6dc"
+    },
+    {
+      "sourcePath": "packages/file-browser-core/src/scanner.ts",
+      "destinationPath": "vendor/cindy/packages/file-browser-core/src/scanner.ts",
+      "blobSha": "ac277a146fc059c5a6002401e4fd5deebc0704fc"
+    },
+    {
+      "sourcePath": "packages/file-browser-core/src/ignore.ts",
+      "destinationPath": "vendor/cindy/packages/file-browser-core/src/ignore.ts",
+      "blobSha": "81d8b8b169ca3e956a5d68687f0ea98c3278a337"
+    },
+    {
+      "sourcePath": "packages/file-browser-core/src/logging.ts",
+      "destinationPath": "vendor/cindy/packages/file-browser-core/src/logging.ts",
+      "blobSha": "2a23f3f3ef93dce53ee7d32c6fa8fd62274e1203"
+    },
+    {
+      "sourcePath": "packages/file-browser-core/src/ignoreNames.ts",
+      "destinationPath": "vendor/cindy/packages/file-browser-core/src/ignoreNames.ts",
+      "blobSha": "0049d048a24e8c2283d7da6da0b7815010fcca86"
+    },
+    {
+      "sourcePath": "packages/file-browser-core/src/listAllFiles.ts",
+      "destinationPath": "vendor/cindy/packages/file-browser-core/src/listAllFiles.ts",
+      "blobSha": "2af2786a2a8a3074dba148a98ad5633ea98fdff2"
+    },
+    {
+      "sourcePath": "packages/file-browser-core/src/search/RipgrepSearcher.ts",
+      "destinationPath": "vendor/cindy/packages/file-browser-core/src/search/RipgrepSearcher.ts",
+      "blobSha": "1b34dd2e51d31ba87fa7ce35b9415f93951aa44d"
+    },
+    {
+      "sourcePath": "packages/file-browser-core/src/search/types.ts",
+      "destinationPath": "vendor/cindy/packages/file-browser-core/src/search/types.ts",
+      "blobSha": "ab0e8f52e5a41b65749bfd8f1078f8e734551d99"
+    },
+    {
+      "sourcePath": "packages/file-browser-core/src/textFileExts.ts",
+      "destinationPath": "vendor/cindy/packages/file-browser-core/src/textFileExts.ts",
+      "blobSha": "77e02dbb53848868fef26a2fd6a8827f3d49c0a6"
+    },
+    {
+      "sourcePath": "packages/file-browser-core/src/filePathPolicy.ts",
+      "destinationPath": "vendor/cindy/packages/file-browser-core/src/filePathPolicy.ts",
+      "blobSha": "be9550b3c49884c12d02b10d2c346c1aff9cb1db"
+    }
+  ]
+}

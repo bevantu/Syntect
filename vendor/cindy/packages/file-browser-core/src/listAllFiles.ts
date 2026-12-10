@@ -1,0 +1,151 @@
+import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
+import { promises as fs } from 'node:fs';
+import path from 'node:path';
+import { createInterface } from 'node:readline';
+
+import { loadIgnoreMatcher } from './ignore.js';
+import { scopedLogger } from './logging.js';
+
+const log = scopedLogger('file-browser/listAllFiles');
+
+export const LIST_ALL_FILES_CAP = 30000;
+
+const KILL_GRACE_MS = 200;
+
+export interface ListAllFilesArgs {
+  workdir: string;
+  rgPath: string;
+  cap?: number;
+}
+
+export interface ListAllFilesResult {
+  files: string[];
+  truncated: boolean;
+  elapsedMs: number;
+}
+
+export function listAllFiles(args: ListAllFilesArgs): Promise<ListAllFilesResult> {
+  const cap = args.cap ?? LIST_ALL_FILES_CAP;
+  const start = Date.now();
+
+  return new Promise((resolve, reject) => {
+    const rgArgs = ['--files', '--hidden', '--no-messages', '--', '.'];
+    let child: ChildProcessWithoutNullStreams;
+    try {
+      child = spawn(args.rgPath, rgArgs, {
+        cwd: args.workdir,
+        windowsHide: true,
+      });
+    } catch (err) {
+      log.error('rg spawn failed', { workdir: args.workdir, error: String(err) });
+      reject(err instanceof Error ? err : new Error(String(err)));
+      return;
+    }
+
+    const files: string[] = [];
+    let truncated = false;
+    let killed = false;
+    const reader = createInterface({ input: child.stdout });
+
+    function killRg(reason: string) {
+      if (killed) return;
+      killed = true;
+      log.debug('rg kill', { reason, collected: files.length });
+      try {
+        child.kill('SIGTERM');
+      } catch {
+      }
+      setTimeout(() => {
+        try {
+          if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL');
+        } catch {
+        }
+      }, KILL_GRACE_MS).unref();
+    }
+
+    reader.on('line', (raw) => {
+      if (truncated) return;
+      const normalized = raw.replace(/\\/g, '/');
+      const clean = normalized.startsWith('./') ? normalized.slice(2) : normalized;
+      if (!clean) return;
+      if (files.length >= cap) {
+        truncated = true;
+        killRg('cap exceeded');
+        return;
+      }
+      files.push(clean);
+    });
+
+    child.on('error', (err) => {
+      log.error('rg process error', { error: String(err) });
+      reader.close();
+      reject(err);
+    });
+
+    child.on('close', (code, signal) => {
+      reader.close();
+      const elapsedMs = Date.now() - start;
+      if (!truncated && signal !== null) {
+        log.warn('rg killed by signal', { signal, elapsedMs, files: files.length });
+        reject(new Error(`ripgrep killed by signal ${signal}`));
+        return;
+      }
+      if (!truncated && code !== null && code >= 2) {
+        log.warn('rg exited with fatal error', { code, signal, elapsedMs, files: files.length });
+        reject(new Error(`ripgrep exited with code ${code}${signal ? ` (signal: ${signal})` : ''}`));
+        return;
+      }
+      if (!truncated && code === 1) {
+        log.debug('rg exited 1 (no files)', { elapsedMs });
+      }
+      log.debug('rg done', { workdir: args.workdir, files: files.length, truncated, elapsedMs });
+      resolve({ files, truncated, elapsedMs });
+    });
+  });
+}
+
+export interface ListAllFilesWalkArgs {
+  workdir: string;
+  cap?: number;
+}
+
+export async function listAllFilesWalk(args: ListAllFilesWalkArgs): Promise<ListAllFilesResult> {
+  const cap = args.cap ?? LIST_ALL_FILES_CAP;
+  const start = Date.now();
+  const matcher = await loadIgnoreMatcher(args.workdir, { hideMetaFiles: false });
+  const files: string[] = [];
+  let truncated = false;
+
+  const walk = async (rel: string): Promise<void> => {
+    if (truncated) return;
+    let entries;
+    try {
+      entries = await fs.readdir(rel ? path.join(args.workdir, rel) : args.workdir, {
+        withFileTypes: true,
+      });
+    } catch {
+      return;
+    }
+    for (const ent of entries) {
+      if (truncated) return;
+      const childRel = rel ? `${rel}/${ent.name}` : ent.name;
+      if (ent.isSymbolicLink()) continue;
+      const isDir = ent.isDirectory();
+      if (matcher.ignores(childRel, isDir)) continue;
+      if (isDir) {
+        await walk(childRel);
+      } else if (ent.isFile()) {
+        if (files.length >= cap) {
+          truncated = true;
+          return;
+        }
+        files.push(childRel);
+      }
+    }
+  };
+
+  await walk('');
+  const elapsedMs = Date.now() - start;
+  log.debug('walk done', { workdir: args.workdir, files: files.length, truncated, elapsedMs });
+  return { files, truncated, elapsedMs };
+}
