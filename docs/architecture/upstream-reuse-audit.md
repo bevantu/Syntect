@@ -55,7 +55,7 @@ Weave 是独立的 AI Agent 优先型 IDE，完全本地优先（无 Weave 自�
 | packages/effect-acp/src/client.ts, protocol.ts, _generated/schema*.gen.ts | Effect RPC、ACP v1/v2；生成 schema 体量约 1 MB，生成来源及依赖版本需单审 | A 候选：若 Cindy/官方 ACP 最薄方案不满足，才隔离采用；本批不搬整套 |
 | packages/effect-codex-app-server | Effect RPC 低层 | A 候选：Cindy 低层已足够作为初始候选，避免重复实现 |
 | packages/provider-core/src/server/handoffBudget.ts | 16k 默认配置；原生 session identity、turn/usage projection、T3 contracts | W：参考预算和上下文 handoff 思路；Weave 使用任务证据，不默认转发完整 transcript |
-| packages/provider-core/src/server/modelShortName.ts | 无内部运行依赖 | R：源码及上游测试迁入；显示名称不作为调用 modelId |
+| packages/provider-core/src/modelShortName.ts | 无内部运行依赖 | R：源码及上游测试迁入；显示名称不作为调用 modelId |
 | .../server/pathExpansion.ts | Node path；有限环境路径展开 | R：迁入；限定环境变量/根目录 |
 | packages/provider-acp/src/server/stderr.ts | ACP 诊断尾部限制和路径/Token/URL 脱敏 | R→A：源码及上游测试迁入；补充秘密 redaction，不当作完整防泄漏措施 |
 | packages/shared/src/grepOutput.ts | 归一化 grep 结果，依赖 assistantCitations.ts 后者依赖 contracts/Effect | A 候选：目前优先 ripgrep JSON；需要时仅抽出 Unicode 截断与解析 |
