@@ -4,7 +4,7 @@
 
 ## 1. 产品与结论
 
-Weave 是独立的 AI Agent 优先型 IDE，完全本地优先（无 Weave 自建云后台依赖；模型本身仍经用户的官方认证调用远端服务）。不 fork 三个完整应用，不把三个产品的会话/任务状态库混合。Cindy 为首选主要源码供体；T3 Code 作为 Provider 设计、上下文交接、用量与工作流参考及小型模块供体；Orca 作为 Git/worktree 与 Antigravity 兼容性供体。此选择是模块级而非整仓继承，待端到端 spike 验证后冻结 runtime。
+Syntect 是独立的 AI Agent 优先型 IDE，完全本地优先（无 Syntect 自建云后台依赖；模型本身仍经用户的官方认证调用远端服务）。不 fork 三个完整应用，不把三个产品的会话/任务状态库混合。Cindy 为首选主要源码供体；T3 Code 作为 Provider 设计、上下文交接、用量与工作流参考及小型模块供体；Orca 作为 Git/worktree 与 Antigravity 兼容性供体。此选择是模块级而非整仓继承，待端到端 spike 验证后冻结 runtime。
 
 分类：R 原样复用候选；A 必须适配后使用；W 按源码设计参考重写；N 自研新增；X 不进入 MVP。导入只是候选入库，不代表可用或已激活。
 
@@ -28,7 +28,7 @@ Weave 是独立的 AI Agent 优先型 IDE，完全本地优先（无 Weave 自�
 | .../toc.ts / renderToc | 按 manifest 生成限长入口文档 | R→A：迁入；去 Cindy 路径绑定、按角色预算加载 |
 | .../config.ts, git.ts, ignore.ts | .cindy/project-knowledge；含旧目录迁移；simple-git 比较 from..to；根 gitignore | A：迁入；移除产品旧数据迁移，处理 dirty/staged/untracked/rename/worktree/无 HEAD；排除秘密和大生成目录 |
 | .../commands/init.ts, refresh.ts, update.ts, query.ts | 初始化骨架、刷新、更新、查询 | W：参考控制流程；不迁入 CLI 和自动写旧项目机制 |
-| .../adapters/factory.ts | 仅 claude-code 分支实现；codex/custom 抛出未实现错误 | W：由 Weave Router 替代 |
+| .../adapters/factory.ts | 仅 claude-code 分支实现；codex/custom 抛出未实现错误 | W：由 Syntect Router 替代 |
 | packages/file-browser-core/src/index.ts, scanner.ts, ignore.ts, listAllFiles.ts, search/RipgrepSearcher.ts, textFileExts.ts, filePathPolicy.ts | Node fs、ripgrep、ignore；文件树、读写、分段、查询、系统路径约束 | R→A：全部十个 src TS 迁入；通过独立 SourceService 暴露只读工具，强化真实路径、symlink、授权根、长度、超时与取消 |
 | packages/maker-core/src/agents/codex/app-server/client.ts / AppServerClient | 请求/通知关联、超时与错误、过大消息；本地 Logger/Transport/Protocol/tracing | R→A：迁入低层 client 及静态相对 import 所需文件；编写 CodexHarness |
 | .../app-server/stdioTransport.ts / createStdioTransport | spawn 官方 codex app-server；stdio 事件、退出及清理 | A：迁入；可执行文件可信来源、进程所有权、环境变量最小化、取消/重连；不得执行未审核的命令 |
@@ -38,7 +38,7 @@ Weave 是独立的 AI Agent 优先型 IDE，完全本地优先（无 Weave 自�
 | .../agents/acp/connection.ts, protocol.ts, session.ts, acp-agent.ts | ACP RPC 和 session；connection 依赖 maker-shared error-redaction，protocol 依赖 usage-format 类型；高层 session 依赖插件、权限、BaseAgent、记忆等 | A/W：参考并按官方 ACP 接口做独立 client/适配器；未迁入高层，避免云/插件依赖 |
 | .../agents/shared/context-footprint.ts | UTF-8 bytes、系统块和 MCP schema footprint | R：迁入；bytes 不能当成真实 Token |
 | apps/desktop/src/main/terminal/ptyFactory.ts, shellResolver.ts, ptyManager.ts | node-pty、平台 shell、滚动缓存、owner 生命周期；ptyManager 依赖 Electron 与上游 logger | R/A：迁入；替换 logger 和 owner/IPC；native ABI/Windows ConPTY/macOS PTY 测试 |
-| apps/desktop/src/main/terminal/terminalService.desktop.ts | HostTerminalService + app session lifecycle | W：Weave 自己实现 local IPC |
+| apps/desktop/src/main/terminal/terminalService.desktop.ts | HostTerminalService + app session lifecycle | W：Syntect 自己实现 local IPC |
 | apps/desktop/src/main/local-agent/runtime.ts, server.ts | Maker、会话、provider、grant、配对等本地服务 | W：参考鉴权和事件；不引入配对/设备/云共享 |
 | apps/desktop/src/main/git-review/diffParser.ts | raw Git diff / hunks；引用产品 ReviewWire 类型 | A 候选：分离公共 Diff DTO 后再引入；本批未导入 |
 | packages/maker-core/src/maker.ts, session.ts；package.json | 零 Electron 依赖的逻辑 core，但依赖 maker-shared、model-providers、Claude SDK 等 | A/W：抽取真正需要的局部，保持单一运行时；不整包拷贝 |
@@ -50,16 +50,16 @@ Weave 是独立的 AI Agent 优先型 IDE，完全本地优先（无 Weave 自�
 
 | 源码路径 / 符号 | 依赖与判断 | 决策 |
 |---|---|---|
-| packages/provider-core/src/server/ProviderAdapter.ts | 约 37 KB；大量 @t3tools/contracts、Effect Context/Schema/Stream；产品运行状态与 DTO | W：参考能力/生命周期，设计 Weave AgentHarness 接口 |
+| packages/provider-core/src/server/ProviderAdapter.ts | 约 37 KB；大量 @t3tools/contracts、Effect Context/Schema/Stream；产品运行状态与 DTO | W：参考能力/生命周期，设计 Syntect AgentHarness 接口 |
 | packages/provider-acp/src/server/adapter.ts | 约 599 KB；provider-core、contracts、shared、Effect、diff 等 | A/W：禁止整文件直接进入；先实现所需最小 ACP client 与 dialect |
 | packages/effect-acp/src/client.ts, protocol.ts, _generated/schema*.gen.ts | Effect RPC、ACP v1/v2；生成 schema 体量约 1 MB，生成来源及依赖版本需单审 | A 候选：若 Cindy/官方 ACP 最薄方案不满足，才隔离采用；本批不搬整套 |
 | packages/effect-codex-app-server | Effect RPC 低层 | A 候选：Cindy 低层已足够作为初始候选，避免重复实现 |
-| packages/provider-core/src/server/handoffBudget.ts | 16k 默认配置；原生 session identity、turn/usage projection、T3 contracts | W：参考预算和上下文 handoff 思路；Weave 使用任务证据，不默认转发完整 transcript |
+| packages/provider-core/src/server/handoffBudget.ts | 16k 默认配置；原生 session identity、turn/usage projection、T3 contracts | W：参考预算和上下文 handoff 思路；Syntect 使用任务证据，不默认转发完整 transcript |
 | packages/provider-core/src/modelShortName.ts | 无内部运行依赖 | R：源码及上游测试迁入；显示名称不作为调用 modelId |
 | .../server/pathExpansion.ts | Node path；有限环境路径展开 | R：迁入；限定环境变量/根目录 |
 | packages/provider-acp/src/server/stderr.ts | ACP 诊断尾部限制和路径/Token/URL 脱敏 | R→A：源码及上游测试迁入；补充秘密 redaction，不当作完整防泄漏措施 |
 | packages/shared/src/grepOutput.ts | 归一化 grep 结果，依赖 assistantCitations.ts 后者依赖 contracts/Effect | A 候选：目前优先 ripgrep JSON；需要时仅抽出 Unicode 截断与解析 |
-| packages/provider-core/src/server/usage.ts | UsageRecord、totalTokens（reasoning 是 output 子集） | W：建立 Weave UsageEvent 和统计规则，不能重复计数 |
+| packages/provider-core/src/server/usage.ts | UsageRecord、totalTokens（reasoning 是 output 子集） | W：建立 Syntect UsageEvent 和统计规则，不能重复计数 |
 | apps/server/src/provider/Drivers/antigravityUsageReader.ts | fs/sqlite/protobuf 字段和 Effect；本地历史扫描 | X/W：不默认读私密历史或依赖非公开数据库格式；优先官方可用统计 |
 | apps/server/src/provider/Drivers/codexUsage.ts | schema 校验、history/layout、Effect | A/W：按官方事件/报告采集；保留 provider-reported vs estimate 区分 |
 | apps/server/src/workflows/WorkflowEngine.ts, WorkflowStore.ts | Effect cluster/workflow/SqlClient、T3 contracts/MilestoneHub，分别约 76/89 KB | W：参考持久化、外部审批信号、恢复；自研精简任务状态机 |
@@ -85,7 +85,7 @@ Weave 是独立的 AI Agent 优先型 IDE，完全本地优先（无 Weave 自�
 
 Orca 两处小文件做了最小裁剪，保留原始声明/函数并标注修改。原样代码与上游 hash 比对已通过。
 
-## 6. Weave 自研/重写边界
+## 6. Syntect 自研/重写边界
 
 | 模块 | 决策 | MVP 责任 |
 |---|---|---|

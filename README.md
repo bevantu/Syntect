@@ -1,4 +1,4 @@
-# Weave（暂定开发代号）
+# Syntect
 
 独立、本地优先、以开发任务为中心的 AI Agent IDE。
 
@@ -6,7 +6,7 @@
 
 ## 当前状态
 
-P0：上游源码筛选与第一批基础模块迁入。已有 Cindy、T3 Code、Orca 的可追溯源码候选；尚未实现可启动的 IDE 或通过真实模型联调。品牌名待定。
+P0：上游源码筛选与第一批基础模块迁入。已有 Cindy、T3 Code、Orca 的可追溯源码候选；尚未实现可启动的 IDE 或通过真实模型联调。正式产品名称为 Syntect。
 
 - [源码审计与模块复用矩阵](docs/architecture/upstream-reuse-audit.md)
 - [ADR 0001：本地优先与模块复用边界](docs/decisions/0001-local-first-core.md)
