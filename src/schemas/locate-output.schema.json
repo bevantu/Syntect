@@ -1,0 +1,26 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["overview", "locations", "suspectedHiddenCouplings", "searchScope", "gaps"],
+  "properties": {
+    "overview": { "type": "string" },
+    "locations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path", "lineStart", "lineEnd", "reason", "relevance"],
+        "properties": {
+          "path": { "type": "string" },
+          "lineStart": { "type": "integer", "minimum": 1 },
+          "lineEnd": { "type": "integer", "minimum": 1 },
+          "reason": { "type": "string" },
+          "relevance": { "type": "string", "enum": ["primary", "supporting", "config_or_asset"] }
+        }
+      }
+    },
+    "suspectedHiddenCouplings": { "type": "array", "items": { "type": "string" } },
+    "searchScope": { "type": "string" },
+    "gaps": { "type": "array", "items": { "type": "string" } }
+  }
+}

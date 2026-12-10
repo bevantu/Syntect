@@ -1,0 +1,15 @@
+{
+  "name": "syntect",
+  "version": "0.1.0",
+  "description": "Antigravity 与 Codex 的本地协作命令行工具",
+  "type": "module",
+  "bin": {
+    "syntect": "./bin/syntect.mjs"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "test": "node --test"
+  }
+}

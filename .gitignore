@@ -1,0 +1,3 @@
+node_modules/
+.syntect-tmp/
+.DS_Store
