@@ -1,0 +1,38 @@
+{
+  "repository": "pingdotgg/t3code",
+  "commit": "d0bac93c86162ffbb7aa4bb9adfc0fa8b0b96f3b",
+  "license": "MIT",
+  "status": "UNMODIFIED_NOT_IN_RUNTIME",
+  "files": [
+    {
+      "sourcePath": "LICENSE",
+      "destinationPath": "vendor/t3code/LICENSE",
+      "blobSha": "55ee675bb1de9e580b69f3dd68684df2a4dffba7"
+    },
+    {
+      "sourcePath": "packages/provider-core/src/modelShortName.ts",
+      "destinationPath": "vendor/t3code/packages/provider-core/src/modelShortName.ts",
+      "blobSha": "1be593e6eb858e3a1b914cdadd57c130d212e55d"
+    },
+    {
+      "sourcePath": "packages/provider-core/src/modelShortName.test.ts",
+      "destinationPath": "vendor/t3code/packages/provider-core/src/modelShortName.test.ts",
+      "blobSha": "66177f5208069f696642b8a2102cdc4661a10b7c"
+    },
+    {
+      "sourcePath": "packages/provider-core/src/server/pathExpansion.ts",
+      "destinationPath": "vendor/t3code/packages/provider-core/src/server/pathExpansion.ts",
+      "blobSha": "6c5eab795000edc4a731a7582ff3d86bc18a6226"
+    },
+    {
+      "sourcePath": "packages/provider-acp/src/server/stderr.ts",
+      "destinationPath": "vendor/t3code/packages/provider-acp/src/server/stderr.ts",
+      "blobSha": "92ae01a4c27ef42c3c53160cd00ad700bf106f53"
+    },
+    {
+      "sourcePath": "packages/provider-acp/src/server/stderr.test.ts",
+      "destinationPath": "vendor/t3code/packages/provider-acp/src/server/stderr.test.ts",
+      "blobSha": "fdf3c68f97e4d26c044f9febd69c3cbc8e2f125b"
+    }
+  ]
+}
