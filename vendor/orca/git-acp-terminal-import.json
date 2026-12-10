@@ -1,0 +1,78 @@
+{
+  "repository": "stablyai/orca",
+  "commit": "c18317f68d99db1dccf1c8138284dbd1d26d0984",
+  "license": "MIT",
+  "status": "CANDIDATE_NOT_IN_RUNTIME",
+  "files": [
+    {
+      "sourcePath": "LICENSE",
+      "destinationPath": "vendor/orca/LICENSE",
+      "blobSha": "fbf46fc17dacb1f65e03e2b6290eb53ba94b149d",
+      "modified": false,
+      "modification": null
+    },
+    {
+      "sourcePath": "src/shared/git/worktrees/git-worktree-porcelain-parser.ts",
+      "destinationPath": "vendor/orca/src/shared/git/worktrees/git-worktree-porcelain-parser.ts",
+      "blobSha": "a5dd174d93c54f4dbd631b9f4d09022a0beb03e7",
+      "modified": false,
+      "modification": null
+    },
+    {
+      "sourcePath": "src/shared/git/paths/git-cquoted-path.ts",
+      "destinationPath": "vendor/orca/src/shared/git/paths/git-cquoted-path.ts",
+      "blobSha": "8815d7ce541a927f7f5c141d02faa08f999822b4",
+      "modified": false,
+      "modification": null
+    },
+    {
+      "sourcePath": "src/shared/worktree/types.ts",
+      "destinationPath": "vendor/orca/src/shared/worktree/types.ts",
+      "blobSha": "7d38bfd1b6547d5205d491f562ff8523097f5a94",
+      "modified": true,
+      "modification": "Retained only GitWorktreeInfo; removed unrelated upstream imports and types."
+    },
+    {
+      "sourcePath": "src/main/git/worktrees/creation/git-ref-text.ts",
+      "destinationPath": "vendor/orca/src/main/git/worktrees/creation/git-ref-text.ts",
+      "blobSha": "1128b5b74ff14f717ef0bb3f5576626a7d2817d9",
+      "modified": false,
+      "modification": null
+    },
+    {
+      "sourcePath": "src/main/git/source-control/diffs/git-cat-file-batch-framing.ts",
+      "destinationPath": "vendor/orca/src/main/git/source-control/diffs/git-cat-file-batch-framing.ts",
+      "blobSha": "e063d885214c25519070429c1e1aeb31ed100e03",
+      "modified": false,
+      "modification": null
+    },
+    {
+      "sourcePath": "src/main/pty/process-retirement/pty-process-table-parser.ts",
+      "destinationPath": "vendor/orca/src/main/pty/process-retirement/pty-process-table-parser.ts",
+      "blobSha": "9f02302ffcd2e5909f059fe108b19b6632d1da7a",
+      "modified": false,
+      "modification": null
+    },
+    {
+      "sourcePath": "src/main/ipc/worktrees/creation/packed-refs-parser.ts",
+      "destinationPath": "vendor/orca/src/main/ipc/worktrees/creation/packed-refs-parser.ts",
+      "blobSha": "1c84c64e362a64af55cd65abf0608139b2e24c18",
+      "modified": false,
+      "modification": null
+    },
+    {
+      "sourcePath": "src/main/acp/acp-dialects/antigravity-tool-input-keys.ts",
+      "destinationPath": "vendor/orca/src/main/acp/acp-dialects/antigravity-tool-input-keys.ts",
+      "blobSha": "2dfe1a7e0590a37590210b16e9812e438e1134a4",
+      "modified": false,
+      "modification": null
+    },
+    {
+      "sourcePath": "src/shared/agent-status/child-work/agent-status-child-work-value-guards.ts",
+      "destinationPath": "vendor/orca/src/shared/agent-status/child-work/agent-status-child-work-value-guards.ts",
+      "blobSha": "30d19c97605d1c6d93a0f26d94bcbce5dea82590",
+      "modified": true,
+      "modification": "Retained only isRecord; removed unrelated status text helpers."
+    }
+  ]
+}
