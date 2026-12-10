@@ -1,7 +1,19 @@
 # Weave（暂定开发代号）
 
-面向多模型协同开发的独立、本地优先 AI Agent IDE。
+独立、本地优先、以开发任务为中心的 AI Agent IDE。
 
-项目将按任务组织需求讨论、项目地图、定向源码调研、可追溯证据、实施契约、代码实施与独立审查。核心协议独立于任何 Agent Harness；Antigravity、Codex 等通过官方支持的适配方式接入。
+目标：让不同模型分担项目初始化、定向调研、需求设计、代码实施和独立验收，通过持久化项目地图、分层证据与审批后的实施契约减少稀缺模型的重复上下文消耗。
 
-当前阶段：上游源码审计与可移植基座的引入。第三方源码在 vendor 中隔离，未通过集成验证前不进入生产运行时。正式产品名称和自研代码许可证尚未确定。
+## 当前状态
+
+P0：上游源码筛选与第一批基础模块迁入。已有 Cindy、T3 Code、Orca 的可追溯源码候选；尚未实现可启动的 IDE 或通过真实模型联调。品牌名待定。
+
+- [源码审计与模块复用矩阵](docs/architecture/upstream-reuse-audit.md)
+- [ADR 0001：本地优先与模块复用边界](docs/decisions/0001-local-first-core.md)
+- [开发路线和验收门槛](docs/roadmap/foundation.md)
+- [第三方许可与归属](THIRD_PARTY_NOTICES.md)
+- [迁入源码说明](vendor/README.md)
+
+通过 Git blob SHA 核对原样迁入文件及适配文件的固定版本；本地检验命令：`node scripts/verify-vendor.mjs`。该脚本只读，不启动上游程序，不访问模型服务。
+
+自研源码许可证待项目所有者决定。第三方组件继续适用原许可证。

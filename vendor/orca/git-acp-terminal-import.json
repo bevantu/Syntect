@@ -30,7 +30,8 @@
       "destinationPath": "vendor/orca/src/shared/worktree/types.ts",
       "blobSha": "7d38bfd1b6547d5205d491f562ff8523097f5a94",
       "modified": true,
-      "modification": "Retained only GitWorktreeInfo; removed unrelated upstream imports and types."
+      "modification": "Retained only GitWorktreeInfo; removed unrelated upstream imports and types.",
+      "destinationBlobSha": "e13f3ffcb5c1e3c61c3579254eec53717016d4d9"
     },
     {
       "sourcePath": "src/main/git/worktrees/creation/git-ref-text.ts",
@@ -72,7 +73,8 @@
       "destinationPath": "vendor/orca/src/shared/agent-status/child-work/agent-status-child-work-value-guards.ts",
       "blobSha": "30d19c97605d1c6d93a0f26d94bcbce5dea82590",
       "modified": true,
-      "modification": "Retained only isRecord; removed unrelated status text helpers."
+      "modification": "Retained only isRecord; removed unrelated status text helpers.",
+      "destinationBlobSha": "2fe02db3ed96edd0b7312db2aa6951c234039367"
     }
   ]
 }
