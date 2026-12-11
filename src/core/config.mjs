@@ -7,7 +7,7 @@ export class UsageError extends Error {
 }
 
 export const efforts = ['low', 'medium', 'high', 'xhigh', 'ultra'];
-const defaults = { model: 'gpt-6.2-astra', effort: 'high', locatorEffort: 'medium' };
+const defaults = { model: 'gpt-6.2-sol', effort: 'high', locatorEffort: 'medium' };
 
 export function userHome(env = process.env) {
   return (process.platform === 'win32' ? env.USERPROFILE : env.HOME) || homedir();

@@ -72,7 +72,7 @@ test('locate invokes an ephemeral read-only Codex with schema and map, writes lo
   assert.ok(args.includes('--ephemeral'));
   assert.ok(args.includes('approval_policy="never"'));
   assert.equal(args[args.indexOf('--sandbox') + 1], 'read-only');
-  assert.equal(args[args.indexOf('--model') + 1], 'gpt-6.2-astra');
+  assert.equal(args[args.indexOf('--model') + 1], 'gpt-6.2-sol');
   assert.ok(args.includes('model_reasoning_effort=medium'));
   const schema = JSON.parse(readFileSync(args[args.indexOf('--output-schema') + 1], 'utf8'));
   assert.equal(schema.additionalProperties, false);

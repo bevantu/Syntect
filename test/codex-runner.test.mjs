@@ -250,7 +250,7 @@ test('exec dry-run prints command and config with no tool calls, mutations or te
   const dry = json(call(f, 'exec', '--dry-run'));
   assert.equal(dry.dryRun, true);
   assert.ok(dry.command.includes('approval_policy='));
-  assert.equal(dry.model, 'gpt-6.2-astra');
+  assert.equal(dry.model, 'gpt-6.2-sol');
   assert.equal(dry.effort, 'high');
   assert.ok(!existsSync(f.env.TRACE));
   assert.ok(!existsSync(path.join(f.home, '.syntect/runs.jsonl')));

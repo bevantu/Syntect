@@ -30,4 +30,4 @@ description: 在 Antigravity 中用 Syntect 与 Codex 协作开发。适用于�
 
 doctor、map、locate、exec、review-pack 和 stats 支持 `--json`。locate 与 review-pack 的 `--out` 文件均为 Markdown。exec 报告包含助手回复、改动文件、用量和独立验证的退出码及输出。review-pack 另外列出未跟踪文件内容，锁文件和二进制文件保留统计。
 
-locate 与 exec 支持 `--model` 和 `--effort`。默认模型为 gpt-6.2-astra，定位默认 medium，实施默认 high；其他档位有 low、xhigh、ultra。doctor、locate 和 exec 可用 `--codex-bin`、`--proxy` 覆盖当前环境。全局配置 ~/.syntect/config.json 可由项目 .syntect.json 覆盖。运行指标写入 ~/.syntect/runs.jsonl，写入失败会显示警告。首次通过率按同一项目中每份 Spec 的第一次独立验证计算，提示词任务按次计算。
+locate 与 exec 支持 `--model` 和 `--effort`。默认模型为 gpt-6.2-sol，定位默认 medium，实施默认 high；其他档位有 low、xhigh、ultra。doctor、locate 和 exec 可用 `--codex-bin`、`--proxy` 覆盖当前环境。全局配置 ~/.syntect/config.json 可由项目 .syntect.json 覆盖。运行指标写入 ~/.syntect/runs.jsonl，写入失败会显示警告。首次通过率按同一项目中每份 Spec 的第一次独立验证计算，提示词任务按次计算。

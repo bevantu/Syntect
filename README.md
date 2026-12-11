@@ -61,9 +61,9 @@ doctor、map、locate、exec、review-pack 和 stats 支持 `--json`。正常结
 
 ```json
 {
-  "model": "gpt-6.2-astra",
+  "model": "gpt-6.2-sol",
   "effort": "high",
-  "locatorModel": "gpt-6.2-astra",
+  "locatorModel": "gpt-6.2-sol",
   "locatorEffort": "medium"
 }
 ```
